@@ -1,0 +1,259 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Complete documentation setup script for Kirsh project
+# This script will:
+# 1. Split the master docs.md file into individual markdown files
+# 2. Set up MkDocs with Material theme
+# 3. Create necessary directories and configuration
+# 4. Optionally serve the documentation locally
+
+# Configuration
+DOCS_INPUT="docs.md"
+DOCS_DIR="docs"
+MKDOCS_CONFIG="mkdocs.yml"
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+print_header() {
+    echo -e "${BLUE}╔══════════════════════════════════════╗${NC}"
+    echo -e "${BLUE}║        Kirsh Documentation Setup     ║${NC}"
+    echo -e "${BLUE}╚══════════════════════════════════════╝${NC}"
+    echo
+}
+
+print_status() {
+    echo -e "${BLUE}[INFO]${NC} $1"
+}
+
+print_success() {
+    echo -e "${GREEN}[SUCCESS]${NC} $1"
+}
+
+print_error() {
+    echo -e "${RED}[ERROR]${NC} $1"
+}
+
+print_warning() {
+    echo -e "${YELLOW}[WARNING]${NC} $1"
+}
+
+check_dependencies() {
+    print_status "Checking dependencies..."
+    
+    local missing_deps=()
+    
+    # Check for Python
+    if ! command -v python3 &> /dev/null; then
+        missing_deps+=("python3")
+    fi
+    
+    # Check for pip
+    if ! command -v pip &> /dev/null && ! command -v pip3 &> /dev/null; then
+        missing_deps+=("pip/pip3")
+    fi
+    
+    if [ ${#missing_deps[@]} -ne 0 ]; then
+        print_error "Missing dependencies: ${missing_deps[*]}"
+        echo "Please install them and run this script again."
+        exit 1
+    fi
+    
+    print_success "All dependencies found"
+}
+
+setup_python_environment() {
+    print_status "Setting up Python environment..."
+    
+    # Check if mkdocs-material is installed
+    if ! python3 -c "import mkdocs" &> /dev/null; then
+        print_status "Installing MkDocs Material theme..."
+        if command -v pipx &> /dev/null; then
+            pipx install mkdocs-material
+        else
+            pip3 install mkdocs-material
+        fi
+    else
+        print_success "MkDocs already installed"
+    fi
+}
+
+split_documentation() {
+    print_status "Splitting documentation files..."
+    
+    if [ ! -f "$DOCS_INPUT" ]; then
+        print_error "$DOCS_INPUT not found!"
+        echo "Please ensure you have the master documentation file."
+        exit 1
+    fi
+    
+    # Use the Python script to split docs (more robust)
+    if [ -f "split_docs.py" ]; then
+        python3 split_docs.py
+    elif [ -f "main" ]; then
+        bash main
+    else
+        print_error "No splitting script found!"
+        echo "Please ensure either split_docs.py or split_docs.sh is available."
+        exit 1
+    fi
+}
+
+setup_mkdocs_config() {
+    print_status "Setting up MkDocs configuration..."
+    
+    if [ ! -f "$MKDOCS_CONFIG" ]; then
+        print_status "Creating $MKDOCS_CONFIG..."
+        # The config will be created by the split script
+        print_success "MkDocs configuration ready"
+    else
+        print_success "MkDocs configuration already exists"
+    fi
+}
+
+create_additional_files() {
+    print_status "Creating additional documentation assets..."
+    
+    # Create assets directory
+    mkdir -p docs/assets
+    mkdir -p docs/stylesheets
+    mkdir -p docs/javascripts
+    
+    # Create a simple extra.css file
+    cat > docs/stylesheets/extra.css << EOF
+/* Custom styles for Kirsh documentation */
+.md-header {
+    background-color: var(--md-primary-fg-color);
+}
+
+.md-typeset code {
+    background-color: var(--md-code-bg-color);
+    border-radius: 0.1rem;
+}
+
+.md-typeset pre > code {
+    background-color: var(--md-code-bg-color);
+}
+
+/* Custom admonition for Kirsh-specific notes */
+.md-typeset .admonition.kirsh {
+    border-color: #2196f3;
+}
+
+.md-typeset .admonition.kirsh > .admonition-title {
+    background-color: #2196f31a;
+    border-color: #2196f3;
+}
+
+.md-typeset .admonition.kirsh > .admonition-title::before {
+    background-color: #2196f3;
+    mask-image: var(--md-admonition-icon--note);
+}
+EOF
+
+    # Create mathjax.js for mathematical expressions
+    cat > docs/javascripts/mathjax.js << EOF
+window.MathJax = {
+    tex: {
+        inlineMath: [["\\(", "\\)"]],
+        displayMath: [["\\[", "\\]"]],
+        processEscapes: true,
+        processEnvironments: true
+    },
+    options: {
+        ignoreHtmlClass: ".*|",
+        processHtmlClass: "arithmatex"
+    }
+};
+
+document$.subscribe(() => {
+    MathJax.typesetPromise()
+});
+EOF
+
+    print_success "Additional assets created"
+}
+
+validate_setup() {
+    print_status "Validating documentation setup..."
+    
+    local validation_errors=()
+    
+    # Check if docs directory exists and has content
+    if [ ! -d "$DOCS_DIR" ] || [ -z "$(ls -A $DOCS_DIR/*.md 2>/dev/null)" ]; then
+        validation_errors+=("No markdown files found in $DOCS_DIR/")
+    fi
+    
+    # Check if mkdocs.yml exists
+    if [ ! -f "$MKDOCS_CONFIG" ]; then
+        validation_errors+=("$MKDOCS_CONFIG not found")
+    fi
+    
+    # Test mkdocs configuration
+    if ! mkdocs build --quiet --site-dir /tmp/kirsh-docs-test 2>/dev/null; then
+        validation_errors+=("MkDocs configuration test failed")
+    else
+        rm -rf /tmp/kirsh-docs-test
+    fi
+    
+    if [ ${#validation_errors[@]} -ne 0 ]; then
+        print_error "Validation failed:"
+        for error in "${validation_errors[@]}"; do
+            echo "  • $error"
+        done
+        exit 1
+    fi
+    
+    print_success "Documentation setup validation passed"
+}
+
+show_usage_instructions() {
+    print_success "Documentation setup complete!"
+    echo
+    echo -e "${BLUE}Next steps:${NC}"
+    echo "  1. Preview locally:  mkdocs serve"
+    echo "  2. Build static:     mkdocs build"
+    echo "  3. Deploy to GitHub: mkdocs gh-deploy"
+    echo
+    echo -e "${BLUE}Local preview:${NC}"
+    echo "  Your documentation will be available at: http://127.0.0.1:8000"
+    echo
+    echo -e "${BLUE}Files created:${NC}"
+    find "$DOCS_DIR" -name "*.md" | sort | sed 's/^/  • /'
+}
+
+offer_to_serve() {
+    echo
+    read -p "Would you like to start the local documentation server? (y/N): " -n 1 -r
+    echo
+    if [[ $REPLY =~ ^[Yy]$ ]]; then
+        print_status "Starting MkDocs development server..."
+        print_status "Press Ctrl+C to stop the server"
+        echo
+        mkdocs serve
+    fi
+}
+
+main() {
+    print_header
+    
+    check_dependencies
+    setup_python_environment
+    split_documentation
+    setup_mkdocs_config
+    create_additional_files
+    validate_setup
+    show_usage_instructions
+    offer_to_serve
+}
+
+# Handle script interruption gracefully
+trap 'print_warning "Setup interrupted by user"; exit 130' INT
+
+# Run main function
+main "$@"

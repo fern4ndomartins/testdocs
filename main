@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Configuration
+INPUT_FILE="docs.md"
+OUTPUT_DIR="docs"
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+NC='\033[0m' # No Color
+
+# Function to print colored output
+print_status() {
+    echo -e "${BLUE}[INFO]${NC} $1"
+}
+
+print_success() {
+    echo -e "${GREEN}[SUCCESS]${NC} $1"
+}
+
+print_error() {
+    echo -e "${RED}[ERROR]${NC} $1"
+}
+
+# Check if input file exists
+if [ ! -f "$INPUT_FILE" ]; then
+    print_error "$INPUT_FILE not found!"
+    echo "Please create it with >>>>>>> filename.md separators."
+    exit 1
+fi
+
+# Create output directory
+print_status "Creating output directory: $OUTPUT_DIR"
+mkdir -p "$OUTPUT_DIR"
+
+# Counter for files processed
+files_created=0
+
+# Use awk to split the file
+print_status "Processing $INPUT_FILE..."
+
+awk -v outdir="$OUTPUT_DIR" -v files_created=0 '
+    BEGIN { 
+        filename = ""
+        outfile = ""
+        in_content = 0
+    }
+    
+    # Match lines starting with >>>>>>> followed by filename
+    /^>>>>>>>[[:space:]]+.*\.md[[:space:]]*$/ {
+        # Close previous file if open
+        if (outfile != "") {
+            close(outfile)
+            files_created++
+        }
+        
+        # Extract filename
+        filename = $0
+        sub(/^>>>>>>>[[:space:]]+/, "", filename)
+        gsub(/[[:space:]]+$/, "", filename)  # trim trailing whitespace
+        
+        outfile = outdir "/" filename
+        in_content = 1
+        
+        print "Creating: " filename > "/dev/stderr"
+        next
+    }
+    
+    # Write content to current file
+    {
+        if (in_content && outfile != "") {
+            print $0 > outfile
+        }
+    }
+    
+    END {
+        if (outfile != "") {
+            close(outfile)
+            files_created++
+        }
+        print "Files created: " files_created > "/dev/stderr"
+    }
+' "$INPUT_FILE"
+
+# Verify files were created
+if [ "$(ls -1 "$OUTPUT_DIR"/*.md 2>/dev/null | wc -l)" -gt 0 ]; then
+    print_success "Documentation files created successfully!"
+    echo
+    print_status "Files created in $OUTPUT_DIR:"
+    ls -la "$OUTPUT_DIR"/*.md | awk '{print "  " $9 " (" $5 " bytes)"}'
+    
+    echo
+    print_status "To serve documentation locally:"
+    echo "  mkdocs serve"
+    echo
+    print_status "To deploy to GitHub Pages:"
+    echo "  mkdocs gh-deploy"
+else
+    print_error "No files were created. Check the format of $INPUT_FILE"
+    echo "Expected format: lines starting with '>>>>>>> filename.md'"
+    exit 1
+fi
+
+print_success "Documentation splitting complete!"

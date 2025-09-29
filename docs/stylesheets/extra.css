@@ -1,0 +1,28 @@
+/* Custom styles for Kirsh documentation */
+.md-header {
+    background-color: var(--md-primary-fg-color);
+}
+
+.md-typeset code {
+    background-color: var(--md-code-bg-color);
+    border-radius: 0.1rem;
+}
+
+.md-typeset pre > code {
+    background-color: var(--md-code-bg-color);
+}
+
+/* Custom admonition for Kirsh-specific notes */
+.md-typeset .admonition.kirsh {
+    border-color: #2196f3;
+}
+
+.md-typeset .admonition.kirsh > .admonition-title {
+    background-color: #2196f31a;
+    border-color: #2196f3;
+}
+
+.md-typeset .admonition.kirsh > .admonition-title::before {
+    background-color: #2196f3;
+    mask-image: var(--md-admonition-icon--note);
+}
