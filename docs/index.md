@@ -1,7 +1,7 @@
 # Kirsh — Distributed ML Orchestrator
 
 Kirsh iis a lightweight distributed machine learning orchestrator implemented in C++ with Python bindings. It is intended for small clusters, home labs, and academic settings where users want to distribute compute across multiple machines without the complexity of Kubernetes, Ray, or enterprise solutions.
-
+(?)
 ## Key principles
 - Simplicity: small surface area, clear CLI, quick startup.
 - Language-agnostic: usable from Python, C++, and C.
